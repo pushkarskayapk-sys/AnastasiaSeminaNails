@@ -1291,7 +1291,17 @@
         // =========================================================================
         const STORAGE_KEY = 'semina_nails_v1';
         const PATCH_QUEUE_KEY = 'semina_nails_patch_queue_v1';
-        const DEFAULT_SYNC_URL = 'https://script.google.com/macros/s/AKfycbyZt4thUVyhZ4zrbRZcJrqRlGey0WhcK_XzawDZQ32nTB639EVQTTdPCW-8yY8AEe1vqA/exec';
+        const DEFAULT_SYNC_URL = 'https://script.google.com/macros/s/AKfycbzjBpqXM1znsobtp00lnLxdal0lxfs19IB593zZl3M4Tti3-LBkYTL8D9wfBlSM6F16uw/exec';
+        const LEGACY_SYNC_IDS = [
+            'AKfycbyZt4thUVyhZ4zrbRZcJrqRlGey0WhcK_XzawDZQ32nTB639EVQTTdPCW-8yY8AEe1vqA',
+            'AKfycbzrwMx',
+            'AKfycbyTc8'
+        ];
+        function isLegacySyncUrl(url) {
+            if (!url || typeof url !== 'string') return true;
+            if (url.indexOf('/macros/s/') === -1) return true;
+            return LEGACY_SYNC_IDS.some(id => url.indexOf(id) !== -1);
+        }
         const MASTER_VK_URL = 'https://vk.ru/id586895164';
         const STUDIO_ADDRESS = 'г. Челябинск, ул. Свободы, 32, офис 305г';
         const FORM_RENDERED_AT = Date.now();
@@ -1553,12 +1563,17 @@
 
         let toastTimer = null;
         function showToast(msg) {
-            const el = document.getElementById('toastBox');
+            const el = document.getElementById('toast');
+            const textEl = document.getElementById('toastText');
             if (!el) return;
-            el.textContent = msg;
-            el.classList.remove('hidden');
+            if (textEl) textEl.textContent = msg;
+            el.classList.remove('opacity-0', '-translate-y-2');
+            el.classList.add('opacity-100', 'translate-y-0');
             clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+            toastTimer = setTimeout(() => {
+                el.classList.remove('opacity-100', 'translate-y-0');
+                el.classList.add('opacity-0', '-translate-y-2');
+            }, 3200);
         }
 
         function openModal(id) {
@@ -1829,7 +1844,7 @@
             if (incoming.rev !== undefined) merged.rev = Number(incoming.rev) || 0;
             if (incoming.updatedAt !== undefined) merged.updatedAt = Number(incoming.updatedAt) || 0;
             if (incoming.pin) merged.pin = incoming.pin;
-            if (incoming.syncUrl) merged.syncUrl = incoming.syncUrl;
+            if (incoming.syncUrl && !isLegacySyncUrl(incoming.syncUrl)) merged.syncUrl = incoming.syncUrl;
 
             if (incoming.hero && typeof incoming.hero === 'object') {
                 merged.hero = Object.assign({}, base.hero || { image: '', posY: 18, fade: 55 }, incoming.hero);
@@ -1879,7 +1894,7 @@
                 }
                 const parsed = JSON.parse(raw);
                 appState = mergeAuthoritativeServerState(def, parsed);
-                if (!appState.syncUrl || appState.syncUrl.indexOf('/macros/s/') === -1) {
+                if (isLegacySyncUrl(appState.syncUrl)) {
                     appState.syncUrl = DEFAULT_SYNC_URL;
                 }
             } catch (_) {
@@ -1901,7 +1916,8 @@
         }
 
         function getActiveSyncUrl() {
-            return (appState.syncUrl && appState.syncUrl.trim()) || DEFAULT_SYNC_URL;
+            const u = (appState.syncUrl && appState.syncUrl.trim()) || '';
+            return isLegacySyncUrl(u) ? DEFAULT_SYNC_URL : u;
         }
 
         function buildSyncableData() {
@@ -2141,7 +2157,10 @@
 
                 if (img) {
                     if (hasImage) {
-                        img.src = appState.hero.image;
+                        if (img.getAttribute('src') !== appState.hero.image) {
+                            img.dataset.driveRetry = '0';
+                            img.src = appState.hero.image;
+                        }
                         img.style.objectPosition = `center ${posY}%`;
                         img.classList.remove('hidden');
                         if (fallback) fallback.classList.add('hidden');
